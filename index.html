@@ -102,6 +102,12 @@ footer{text-align:center;color:var(--muted);padding:22px;font-size:.85rem}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL='https://lgmsjkbyjnwspobqozuo.supabase.co';
+// Capturar los datos del enlace ANTES de que supabase-js procese la sesión y limpie la URL.
+const initialAuthLink = (() => {
+ const hash = new URLSearchParams(location.hash.replace(/^#/,''));
+ const query = new URLSearchParams(location.search);
+ return { type: hash.get('type') || query.get('type') || '', code: query.get('code') || '', tokenHash: query.get('token_hash') || '' };
+})();
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_aXp8lyCHPiHtsuTRbd7BqQ_opp-197q';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const players=['Pedret','Padre','Madre','Julu'];
@@ -140,16 +146,29 @@ async function refreshAuth(){
 }
 // Detecta enlaces de invitación o recuperación de Supabase y solicita crear una contraseña.
 function authLinkType(){
+ // Preferir siempre el tipo capturado al cargar: Supabase puede limpiar el hash después.
+ if(initialAuthLink.type) return initialAuthLink.type;
  const hash=new URLSearchParams(location.hash.replace(/^#/,''));
  const query=new URLSearchParams(location.search);
  return hash.get('type') || query.get('type') || '';
 }
+let passwordSetupShown=false;
 async function showPasswordSetupIfNeeded(){
  const type=authLinkType();
- if(type!=='invite' && type!=='recovery') return;
+ const isInviteOrRecovery=type==='invite' || type==='recovery' || !!initialAuthLink.tokenHash;
+ // En el flujo PKCE la URL puede traer ?code=... en lugar de #type=invite.
+ const isPkceCallback=!!initialAuthLink.code;
+ if(!isInviteOrRecovery && !isPkceCallback) return;
  const {data:{session},error}=await db.auth.getSession();
- if(error || !session){$('passwordSetupMessage').textContent='No se ha podido validar el enlace. Puede haber caducado o haberse utilizado ya. Solicita una nueva invitación al administrador.';$('passwordSetupCard').hidden=false;return;}
- $('passwordSetupIntro').textContent=type==='invite'?'Invitación confirmada. Elige una contraseña para activar tu acceso a La CuchurruLIGA.':'Enlace de recuperación confirmado. Elige una contraseña nueva.';
+ if(error || !session){
+   $('passwordSetupMessage').textContent='Estamos validando tu invitación. Si el formulario no aparece, espera unos segundos y recarga esta página desde el enlace del correo.';
+   $('passwordSetupCard').hidden=false;
+   return;
+ }
+ if(passwordSetupShown) return;
+ passwordSetupShown=true;
+ $('passwordSetupIntro').textContent=type==='recovery'?'Enlace de recuperación confirmado. Elige una contraseña nueva.':'Invitación confirmada. Elige una contraseña para activar tu acceso a La CuchurruLIGA.';
+ $('passwordSetupMessage').textContent='';
  $('passwordSetupCard').hidden=false;
  $('passwordSetupCard').scrollIntoView({behavior:'smooth',block:'center'});
 }
@@ -171,7 +190,7 @@ $('passwordSetupForm').addEventListener('submit',async e=>{
 
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('authMessage').textContent='Iniciando sesión…';const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('authMessage').textContent=error?'No se pudo iniciar sesión: '+error.message:'Sesión iniciada.';await refreshAuth();await loadGames();});
 $('logout').onclick=async()=>{await db.auth.signOut();$('authMessage').textContent='Sesión cerrada.';await refreshAuth()};
-db.auth.onAuthStateChange((event)=>{ if(event==='SIGNED_IN' || event==='TOKEN_REFRESHED' || event==='SIGNED_OUT') setTimeout(()=>refreshAuth(),0); });
+db.auth.onAuthStateChange((event)=>{ if(event==='SIGNED_IN' || event==='TOKEN_REFRESHED' || event==='SIGNED_OUT') setTimeout(()=>{ refreshAuth(); if(event==='SIGNED_IN') showPasswordSetupIfNeeded(); },0); });
 $('entry').addEventListener('submit',async e=>{
  e.preventDefault();if(!isAdmin){alert('Solo Pedret puede administrar jornadas.');return}
  const date=$('date').value;const results={};players.forEach(p=>{if($(p).value)results[p]=$(p).value});
