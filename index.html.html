@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La CuchurruLIGA</title>
+<style>
+:root{--ink:#202638;--muted:#697386;--paper:#f6f7fb;--card:#fff;--green:#538d4e;--yellow:#b59f3b;--gray:#787c7e;--line:#e6e9f0;--accent:#5b63c7}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+header{background:linear-gradient(135deg,#252d48,#555fc0);color:white;padding:34px 20px 28px}
+.wrap{max-width:980px;margin:auto;padding:0 18px}
+.kicker{text-transform:uppercase;letter-spacing:.16em;font-size:.75rem;font-weight:800;opacity:.8}
+h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.04;margin:8px 0}
+header p{margin:8px 0 0;color:#e5e7ff}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+nav a{color:white;text-decoration:none;border:1px solid #ffffff55;padding:7px 12px;border-radius:999px;font-size:.9rem}
+main{padding:24px 0 60px}.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 5px 18px #20263808;margin-bottom:18px}
+h2{font-size:1.2rem;margin:0 0 14px}h3{margin:0 0 8px;font-size:1rem}
+.muted{color:var(--muted)}.small{font-size:.88rem}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}th{font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.rank{font-weight:800;color:var(--accent);width:35px}
+.pill{display:inline-block;border-radius:999px;background:#eef0ff;color:#454da8;padding:3px 9px;font-size:.78rem;font-weight:700}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px}label{font-size:.85rem;font-weight:700;display:block;margin-bottom:5px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d9deea;border-radius:10px;font:inherit;background:white;color:var(--ink)}
+button{border:0;border-radius:10px;padding:11px 15px;background:var(--accent);color:white;font-weight:750;font:inherit;cursor:pointer}
+button.secondary{background:#edf0f7;color:var(--ink)}button.danger{background:#fff0f0;color:#a33}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.full{grid-column:1/-1}
+.notice{background:#fff8df;border:1px solid #f0e2a8;border-radius:12px;padding:12px;color:#66551a;font-size:.9rem}
+.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{background:#f5f6fc;border-radius:12px;padding:12px}.stat strong{font-size:1.5rem;display:block}
+textarea{min-height:180px;resize:vertical}.empty{text-align:center;padding:22px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);padding:22px;font-size:.85rem}
+@media(max-width:720px){.grid{grid-template-columns:1fr}form{grid-template-columns:1fr}.full{grid-column:auto}.statgrid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="kicker">El campeonato familiar de Wordle</div>
+<h1>La CuchurruLIGA</h1>
+<p>Una palabra al día. Cuatro jugadores. Gloria eterna (o casi).</p>
+<nav><a href="#clasificacion">Clasificación</a><a href="#jornada">Cargar jornada</a><a href="#historial">Historial</a><a href="#boletin">El Cuchurrulero</a></nav>
+</div></header>
+<main class="wrap">
+<div class="notice"><strong>Versión inicial:</strong> los datos se guardan en este navegador. Para que toda la familia vea una clasificación compartida desde distintos móviles, habrá que conectar una base de datos en una siguiente fase.</div>
+<div class="grid" style="margin-top:18px">
+<section>
+<div class="card" id="clasificacion">
+<h2>🏆 Clasificación general</h2>
+<div id="standings"></div>
+</div>
+<div class="card" id="historial">
+<h2>📚 Historial de jornadas</h2>
+<div id="history"></div>
+</div>
+</section>
+<aside>
+<div class="card">
+<h2>📊 Datos de la liga</h2>
+<div class="statgrid">
+<div class="stat"><strong id="days">0</strong><span class="small muted">Jornadas</span></div>
+<div class="stat"><strong id="leader">—</strong><span class="small muted">Líder</span></div>
+<div class="stat"><strong id="topscore">0</strong><span class="small muted">Puntos del líder</span></div>
+</div>
+</div>
+<div class="card" id="jornada">
+<h2>✍️ Cargar resultados</h2>
+<p class="small muted">Introduce el número de intentos de cada jugador. Usa X si no ha resuelto la palabra.</p>
+<form id="entry">
+<div class="full"><label for="date">Fecha de la jornada</label><input id="date" type="date" required></div>
+<div><label for="Pedret">Pedret</label><select id="Pedret"><option value="">Sin resultado</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="X">X</option></select></div>
+<div><label for="Padre">Padre</label><select id="Padre"><option value="">Sin resultado</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="X">X</option></select></div>
+<div><label for="Madre">Madre</label><select id="Madre"><option value="">Sin resultado</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="X">X</option></select></div>
+<div><label for="Julu">Julu</label><select id="Julu"><option value="">Sin resultado</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option value="X">X</option></select></div>
+<div class="full"><label for="word">Palabra del día (opcional)</label><input id="word" maxlength="30" placeholder="La palabra de hoy"></div>
+<div class="full"><button type="submit">Guardar jornada</button></div>
+</form>
+</div>
+<div class="card" id="boletin">
+<h2>📰 El Cuchurrulero</h2>
+<p class="small muted">Genera un resumen para copiarlo en el correo familiar.</p>
+<textarea id="newsletter" readonly placeholder="El boletín aparecerá aquí..."></textarea>
+<div class="actions"><button id="makeNews">Generar boletín</button><button class="secondary" id="copyNews">Copiar texto</button></div>
+</div>
+<div class="card">
+<h2>⬇️ Copia de seguridad</h2>
+<p class="small muted">Exporta el historial como CSV para conservarlo.</p>
+<div class="actions"><button class="secondary" id="export">Exportar CSV</button><button class="danger" id="reset">Borrar todos los datos</button></div>
+</div>
+</aside>
+</div>
+</main>
+<footer>La CuchurruLIGA · Hecha para competir con deportividad y sentido del humor.</footer>
+<script>
+const players=['Pedret','Padre','Madre','Julu'];
+const points={'1':10,'2':7,'3':5,'4':4,'5':3,'6':2,'X':0};
+const key='cuchurruliga-v1';
+let games=JSON.parse(localStorage.getItem(key)||'[]');
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(key,JSON.stringify(games));render()}
+function score(v){return points[v]??0}
+function totals(){
+ return players.map(name=>{
+  const rows=games.filter(g=>g.results[name]);
+  return {name,points:rows.reduce((s,g)=>s+score(g.results[name]),0),played:rows.length,solved:rows.filter(g=>g.results[name]!=='X').length,
+   guesses:rows.reduce((s,g)=>s+(g.results[name]==='X'?0:Number(g.results[name])),0)};
+ }).sort((a,b)=>b.points-a.points||b.solved-a.solved||(a.played?a.guesses/a.played:99)-(b.played?b.guesses/b.played:99));
+}
+function render(){
+ const t=totals();
+ $('standings').innerHTML=games.length?`<table><thead><tr><th>#</th><th>Jugador</th><th class="num">Puntos</th><th class="num">Resueltas</th><th class="num">Jornadas</th></tr></thead><tbody>${t.map((p,i)=>`<tr><td class="rank">${i+1}</td><td><strong>${p.name}</strong>${i===0?'<span class="pill" style="margin-left:7px">Líder</span>':''}</td><td class="num"><strong>${p.points}</strong></td><td class="num">${p.solved}</td><td class="num">${p.played}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no hay resultados. ¡Que empiece la competición!</div>';
+ $('history').innerHTML=games.length?[...games].sort((a,b)=>b.date.localeCompare(a.date)).map(g=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><strong>${g.date}</strong> ${g.word?`· ${escapeHtml(g.word)}`:''}<div class="small muted">${players.map(p=>`${p}: ${g.results[p]||'—'} (${g.results[p]?score(g.results[p]):0} pt)`).join(' · ')}</div><div class="actions"><button class="danger small" onclick="removeGame('${g.date}')">Eliminar jornada</button></div></div>`).join(''):'<div class="empty">El historial aparecerá aquí.</div>';
+ $('days').textContent=games.length;$('leader').textContent=t[0]?.played?t[0].name:'—';$('topscore').textContent=t[0]?.points||0;
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function removeGame(date){if(confirm('¿Eliminar la jornada '+date+'?')){games=games.filter(g=>g.date!==date);save()}}
+$('entry').addEventListener('submit',e=>{
+ e.preventDefault();const date=$('date').value;const results={};players.forEach(p=>{if($(p).value)results[p]=$(p).value});
+ if(!Object.keys(results).length){alert('Introduce al menos un resultado.');return}
+ games=games.filter(g=>g.date!==date);games.push({date,word:$('word').value.trim(),results});save();$('entry').reset();$('date').value=new Date().toISOString().slice(0,10);
+});
+$('makeNews').onclick=()=>{
+ const t=totals(),latest=[...games].sort((a,b)=>b.date.localeCompare(a.date))[0];
+ if(!latest){$('newsletter').value='Aún no hay jornadas registradas.';return}
+ const lines=['EL CUCHURRULERO · LA CUCHURRULIGA',latest.date,latest.word?'Palabra del día: '+latest.word:'','RESULTADOS DE LA JORNADA',...players.map(p=>`${p}: ${latest.results[p]||'Sin resultado'} · ${latest.results[p]?score(latest.results[p]):0} puntos`),'','CLASIFICACIÓN GENERAL',...t.map((p,i)=>`${i+1}. ${p.name}: ${p.points} puntos`),'','¡Hasta la próxima palabra!'];
+ $('newsletter').value=lines.join('\n');
+};
+$('copyNews').onclick=async()=>{try{await navigator.clipboard.writeText($('newsletter').value);alert('Boletín copiado.')}catch(e){$('newsletter').select();document.execCommand('copy');alert('Boletín copiado.')}};
+$('export').onclick=()=>{
+ const rows=[['fecha','palabra',...players.flatMap(p=>[p,p+'_puntos'])],...games.map(g=>[g.date,g.word||'',...players.flatMap(p=>[g.results[p]||'',g.results[p]?score(g.results[p]):''])])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='cuchurruliga-historial.csv';a.click();URL.revokeObjectURL(a.href);
+};
+$('reset').onclick=()=>{if(confirm('Esto borrará todo el historial guardado en este navegador. ¿Continuar?')){games=[];save()}};
+$('date').value=new Date().toISOString().slice(0,10);render();
+</script>
+</body></html>
