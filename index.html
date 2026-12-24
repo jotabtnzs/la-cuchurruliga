@@ -44,7 +44,7 @@ footer{text-align:center;color:var(--muted);padding:22px;font-size:.85rem}
 </div></header>
 <main class="wrap">
 <div class="notice" id="status">Conectando con la base de datos compartida…</div>
-<div class="card" id="authCard"><h2>🔐 Administración</h2><p class="small muted">La clasificación es pública. Solo el administrador puede iniciar sesión para cargar o borrar jornadas.</p><form id="loginForm"><div class="full"><label for="email">Correo del administrador</label><input id="email" type="email" autocomplete="username" required value="juanpebtnzs@gmail.com"></div><div class="full"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required></div><div class="full actions"><button type="submit">Entrar</button><button type="button" class="secondary" id="logout" hidden>Cerrar sesión</button></div></form><p id="authMessage" class="small muted"></p></div>
+<div class="card" id="authCard"><h2>🔐 Acceso de jugadores y administración</h2><p class="small muted">La clasificación es pública. Cada jugador puede registrar su resultado. Pedret conserva la administración de la liga.</p><form id="loginForm"><div class="full"><label for="email">Correo electrónico</label><input id="email" type="email" autocomplete="username" required value="juanpebtnzs@gmail.com"></div><div class="full"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required></div><div class="full actions"><button type="submit">Entrar</button><button type="button" class="secondary" id="logout" hidden>Cerrar sesión</button></div></form><p id="authMessage" class="small muted"></p></div>
 <div class="grid" style="margin-top:18px">
 <section>
 <div class="card" id="clasificacion">
@@ -65,8 +65,18 @@ footer{text-align:center;color:var(--muted);padding:22px;font-size:.85rem}
 <div class="stat"><strong id="topscore">0</strong><span class="small muted">Puntos del líder</span></div>
 </div>
 </div>
+<div class="card" id="playerEntryCard" hidden>
+<h2>✍️ Mi resultado</h2>
+<p class="small muted" id="playerWelcome">Selecciona la jornada y registra tus intentos.</p>
+<form id="playerEntry">
+<div class="full"><label for="playerDate">Jornada</label><select id="playerDate" required></select></div>
+<div class="full"><label for="playerAttempts">Mis intentos</label><select id="playerAttempts" required><option value="">Selecciona el resultado</option><option value="1">1 intento</option><option value="2">2 intentos</option><option value="3">3 intentos</option><option value="4">4 intentos</option><option value="5">5 intentos</option><option value="6">6 intentos</option><option value="X">X (no resuelta)</option></select></div>
+<div class="full"><button type="submit">Guardar mi resultado</button></div>
+</form>
+<p id="playerMessage" class="small muted"></p>
+</div>
 <div class="card" id="jornada">
-<h2>✍️ Cargar resultados</h2>
+<h2>✍️ Administración: cargar jornada</h2>
 <p class="small muted">Solo el administrador conectado puede guardar resultados. Usa X si no ha resuelto la palabra.</p>
 <form id="entry">
 <div class="full"><label for="date">Fecha de la jornada</label><input id="date" type="date" required></div>
@@ -94,28 +104,62 @@ const SUPABASE_PUBLISHABLE_KEY='sb_publishable_aXp8lyCHPiHtsuTRbd7BqQ_opp-197q';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 const players=['Pedret','Padre','Madre','Julu'];
 const points={'1':10,'2':7,'3':5,'4':4,'5':3,'6':2,'X':0};
-let games=[]; let currentUser=null;
+let games=[]; let currentUser=null; let currentPlayer=null; let isAdmin=false; let allDays=[];
 const $=id=>document.getElementById(id);
 function score(v){return points[v]??0}
 function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function totals(){return players.map(name=>{const rows=games.filter(g=>g.results[name]);return {name,points:rows.reduce((s,g)=>s+score(g.results[name]),0),played:rows.length,solved:rows.filter(g=>g.results[name]!=='X').length,guesses:rows.reduce((s,g)=>s+(g.results[name]==='X'?0:Number(g.results[name])),0)}}).sort((a,b)=>b.points-a.points||b.solved-a.solved||(a.played?a.guesses/a.played:99)-(b.played?b.guesses/b.played:99))}
 function render(){const t=totals();$('standings').innerHTML=games.length?`<table><thead><tr><th>#</th><th>Jugador</th><th class="num">Puntos</th><th class="num">Resueltas</th><th class="num">Jornadas</th></tr></thead><tbody>${t.map((p,i)=>`<tr><td class="rank">${i+1}</td><td><strong>${escapeHtml(p.name)}</strong>${i===0?'<span class="pill" style="margin-left:7px">Líder</span>':''}</td><td class="num"><strong>${p.points}</strong></td><td class="num">${p.solved}</td><td class="num">${p.played}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no hay resultados. ¡Que empiece la competición!</div>';
-$('history').innerHTML=games.length?[...games].sort((a,b)=>b.date.localeCompare(a.date)).map(g=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><strong>${escapeHtml(g.date)}</strong> ${g.word?`· ${escapeHtml(g.word)}`:''}<div class="small muted">${players.map(p=>`${p}: ${g.results[p]||'—'} (${g.results[p]?score(g.results[p]):0} pt)`).join(' · ')}</div>${currentUser?`<div class="actions"><button class="danger small" data-delete="${escapeHtml(g.date)}">Eliminar jornada</button></div>`:''}</div>`).join(''):'<div class="empty">El historial aparecerá aquí.</div>';
+$('history').innerHTML=games.length?[...games].sort((a,b)=>b.date.localeCompare(a.date)).map(g=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><strong>${escapeHtml(g.date)}</strong> ${g.word?`· ${escapeHtml(g.word)}`:''}<div class="small muted">${players.map(p=>`${p}: ${g.results[p]||'—'} (${g.results[p]?score(g.results[p]):0} pt)`).join(' · ')}</div>${isAdmin?`<div class="actions"><button class="danger small" data-delete="${escapeHtml(g.date)}">Eliminar jornada</button></div>`:''}</div>`).join(''):'<div class="empty">El historial aparecerá aquí.</div>';
 $('days').textContent=games.length;$('leader').textContent=t[0]?.played?t[0].name:'—';$('topscore').textContent=t[0]?.points||0;
-$('entry').querySelectorAll('input,select,button').forEach(el=>el.disabled=!currentUser);
-$('reset').disabled=!currentUser;$('authCard').querySelector('#logout').hidden=!currentUser;$('authCard').querySelector('#password').disabled=!!currentUser;$('authCard').querySelector('#email').disabled=!!currentUser;$('authCard').querySelector('button[type="submit"]').hidden=!!currentUser;
+$('entry').querySelectorAll('input,select,button').forEach(el=>el.disabled=!isAdmin);
+$('jornada').hidden=!isAdmin;$('backupCard').hidden=!isAdmin;
+$('playerEntryCard').hidden=!(currentUser && currentPlayer && !isAdmin);
+$('reset').disabled=!isAdmin;$('export').disabled=!isAdmin;
+$('authCard').querySelector('#logout').hidden=!currentUser;$('authCard').querySelector('#password').disabled=!!currentUser;$('authCard').querySelector('#email').disabled=!!currentUser;$('authCard').querySelector('button[type="submit"]').hidden=!!currentUser;
+if(currentPlayer) $('playerWelcome').textContent=`Hola, ${currentPlayer.nombre}. Aquí solo puedes registrar o corregir tus propios resultados.`;
 }
-async function loadGames(){ $('status').textContent='Cargando clasificación compartida…';const {data:days,error}=await db.from('jornadas').select('id,fecha,palabra').order('fecha',{ascending:false});if(error){$('status').textContent='No se pudo leer la base de datos: '+error.message;return}const {data:rows,error:re}=await db.from('resultados').select('jornada_id,jugador_id,intentos,jugadores(nombre),jornadas(fecha)');if(re){$('status').textContent='No se pudieron cargar los resultados: '+re.message;return}games=(days||[]).map(d=>{const results={};(rows||[]).filter(r=>r.jornada_id===d.id).forEach(r=>{results[r.jugadores.nombre]=r.intentos===7?'X':String(r.intentos)});return {id:d.id,date:d.fecha,word:d.palabra||'',results}});$('status').textContent='✓ Clasificación conectada y compartida. Los datos se leen desde Supabase.';render()}
-async function refreshAuth(){const {data:{session}}=await db.auth.getSession();currentUser=session?.user||null;render();}
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('authMessage').textContent='Iniciando sesión…';const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('authMessage').textContent=error?'No se pudo iniciar sesión: '+error.message:'Sesión iniciada.';await refreshAuth();});
+async function loadGames(){
+ $('status').textContent='Cargando clasificación compartida…';
+ const {data:days,error}=await db.from('jornadas').select('id,fecha,palabra').order('fecha',{ascending:false});
+ if(error){$('status').textContent='No se pudo leer la base de datos: '+error.message;return}
+ allDays=days||[];
+ const {data:rows,error:re}=await db.from('resultados').select('jornada_id,jugador_id,intentos,jugadores(nombre),jornadas(fecha)');
+ if(re){$('status').textContent='No se pudieron cargar los resultados: '+re.message;return}
+ games=allDays.map(d=>{const results={};(rows||[]).filter(r=>r.jornada_id===d.id).forEach(r=>{results[r.jugadores.nombre]=r.intentos===7?'X':String(r.intentos)});return {id:d.id,date:d.fecha,word:d.palabra||'',results}});
+ const daySelect=$('playerDate');if(daySelect){const previous=daySelect.value;daySelect.innerHTML='<option value="">Selecciona una jornada</option>'+allDays.map(d=>`<option value="${d.id}">${escapeHtml(d.fecha)}${d.palabra?' · '+escapeHtml(d.palabra):''}</option>`).join('');if(allDays.some(d=>String(d.id)===previous))daySelect.value=previous;}
+ $('status').textContent='✓ Clasificación conectada y compartida. Los datos se leen desde Supabase.';render();
+}
+async function refreshAuth(){
+ const {data:{session}}=await db.auth.getSession();currentUser=session?.user||null;
+ isAdmin=!!currentUser && currentUser.email?.toLowerCase()==='juanpebtnzs@gmail.com';currentPlayer=null;
+ if(currentUser && !isAdmin){const {data,error}=await db.from('jugadores').select('id,nombre,auth_user_id').eq('auth_user_id',currentUser.id).maybeSingle();if(error)$('authMessage').textContent='No se pudo identificar al jugador: '+error.message;else currentPlayer=data;if(!currentPlayer)$('authMessage').textContent='Esta cuenta no está vinculada a ningún jugador. Contacta con Pedret.';}
+ render();
+}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('authMessage').textContent='Iniciando sesión…';const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('authMessage').textContent=error?'No se pudo iniciar sesión: '+error.message:'Sesión iniciada.';await refreshAuth();await loadGames();});
 $('logout').onclick=async()=>{await db.auth.signOut();$('authMessage').textContent='Sesión cerrada.';await refreshAuth()};
 db.auth.onAuthStateChange(()=>{refreshAuth()});
-$('entry').addEventListener('submit',async e=>{e.preventDefault();if(!currentUser){alert('Inicia sesión como administrador.');return}const date=$('date').value;const results={};players.forEach(p=>{if($(p).value)results[p]=$(p).value});if(!Object.keys(results).length){alert('Introduce al menos un resultado.');return}
-let {data:day,error}=await db.from('jornadas').upsert({fecha:date,palabra:$('word').value.trim()||null},{onConflict:'fecha'}).select('id').single();if(error){alert('Error al guardar la jornada: '+error.message);return}
-const {data:playerRows,error:pe}=await db.from('jugadores').select('id,nombre').in('nombre',players);if(pe){alert('Error al buscar jugadores: '+pe.message);return}
-const payload=playerRows.filter(p=>results[p.nombre]).map(p=>({jornada_id:day.id,jugador_id:p.id,intentos:results[p.nombre]==='X'?7:Number(results[p.nombre])}));
-const {error:delError}=await db.from('resultados').delete().eq('jornada_id',day.id);if(delError){alert('Error al actualizar resultados: '+delError.message);return}const {error:insError}=await db.from('resultados').insert(payload);if(insError){alert('La jornada se creó, pero hubo un error al guardar resultados: '+insError.message);return}$('entry').reset();$('date').value=new Date().toLocaleDateString('en-CA');await loadGames();alert('¡Jornada guardada para toda la familia!');});
-$('history').addEventListener('click',async e=>{const btn=e.target.closest('[data-delete]');if(!btn||!currentUser)return;const game=games.find(g=>g.date===btn.dataset.delete);if(!game||!confirm('¿Eliminar la jornada '+game.date+' para todos?'))return;const {error}=await db.from('jornadas').delete().eq('id',game.id);if(error)alert('No se pudo eliminar: '+error.message);else await loadGames()});
+$('entry').addEventListener('submit',async e=>{
+ e.preventDefault();if(!isAdmin){alert('Solo Pedret puede administrar jornadas.');return}
+ const date=$('date').value;const results={};players.forEach(p=>{if($(p).value)results[p]=$(p).value});
+ if(!Object.keys(results).length){alert('Introduce al menos un resultado.');return}
+ const {data:day,error}=await db.from('jornadas').upsert({fecha:date,palabra:$('word').value.trim()||null},{onConflict:'fecha'}).select('id').single();
+ if(error){alert('Error al guardar la jornada: '+error.message);return}
+ const {data:playerRows,error:pe}=await db.from('jugadores').select('id,nombre').in('nombre',players);
+ if(pe){alert('Error al buscar jugadores: '+pe.message);return}
+ for(const p of playerRows.filter(p=>results[p.nombre])){const value=results[p.nombre];const payload={jornada_id:day.id,jugador_id:p.id,intentos:value==='X'?7:Number(value),puntos:score(value)};const {error:saveError}=await db.from('resultados').upsert(payload,{onConflict:'jornada_id,jugador_id'});if(saveError){alert('La jornada se guardó, pero hubo un error al guardar '+p.nombre+': '+saveError.message);return}}
+ $('entry').reset();$('date').value=new Date().toLocaleDateString('en-CA');await loadGames();alert('¡Jornada guardada! Los resultados anteriores de los demás jugadores se han conservado.');
+});
+$('playerDate').addEventListener('change',()=>{const dayId=Number($('playerDate').value);const existing=games.find(g=>g.id===dayId)?.results[currentPlayer?.nombre]||'';$('playerAttempts').value=existing;$('playerMessage').textContent=existing?'Ya tienes un resultado. Puedes corregirlo mientras la jornada siga disponible.':'Todavía no has registrado tu resultado en esta jornada.';});
+$('playerEntry').addEventListener('submit',async e=>{
+ e.preventDefault();if(!currentUser||!currentPlayer||isAdmin){alert('Inicia sesión con tu cuenta de jugador.');return}
+ const jornadaId=Number($('playerDate').value),value=$('playerAttempts').value;if(!jornadaId||!value){alert('Selecciona una jornada y tus intentos.');return}
+ const payload={jornada_id:jornadaId,jugador_id:currentPlayer.id,intentos:value==='X'?7:Number(value),puntos:score(value)};
+ const {error}=await db.from('resultados').upsert(payload,{onConflict:'jornada_id,jugador_id'});
+ if(error){$('playerMessage').textContent='No se pudo guardar: '+error.message;return}
+ $('playerMessage').textContent='¡Resultado guardado correctamente!';await loadGames();
+});
+$('history').addEventListener('click',async e=>{const btn=e.target.closest('[data-delete]');if(!btn||!isAdmin)return;const game=games.find(g=>g.date===btn.dataset.delete);if(!game||!confirm('¿Eliminar la jornada '+game.date+' para todos?'))return;const {error}=await db.from('jornadas').delete().eq('id',game.id);if(error)alert('No se pudo eliminar: '+error.message);else await loadGames()});
 function dateLabel(value){const d=new Date(value+'T12:00:00');return d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
 function makeNewsletter(){const t=totals(),ordered=[...games].sort((a,b)=>b.date.localeCompare(a.date)),latest=ordered[0];if(!latest){$('newsletter').value='Aún no hay jornadas registradas.';$('newsPreview').innerHTML='<div class="empty">Todavía no hay jornadas para publicar.</div>';return}
 const scored=players.map(name=>({name,result:latest.results[name]||'',points:latest.results[name]?score(latest.results[name]):0})).filter(x=>x.result).sort((a,b)=>b.points-a.points||Number(a.result)-Number(b.result));
@@ -132,8 +176,8 @@ const rankingRows=t.map((x,i)=>`<tr><td style="padding:9px 10px;border-bottom:1p
 const emailHtml=`<div style="margin:0;padding:24px 10px;background:#f3f0e9;font-family:Georgia,'Times New Roman',serif;color:#24211d;"><div style="max-width:640px;margin:0 auto;background:#fffdf8;border:1px solid #ded5c7;"><div style="padding:25px 22px 18px;text-align:center;border-bottom:4px double #29251f;"><div style="font:700 12px Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;color:#766b5d;">La voz oficial de la CuchurruLIGA</div><div style="font-size:34px;font-weight:900;letter-spacing:1px;margin:8px 0;">📰 EL CUCHURRULERO</div><div style="font:700 11px Arial,sans-serif;letter-spacing:2px;color:#766b5d;">DEPORTE · GLORIA · HUMOR FAMILIAR</div></div><div style="padding:24px 24px 8px;"><div style="font:700 11px Arial,sans-serif;letter-spacing:1.5px;color:#9a4e27;text-transform:uppercase;">Edición del ${escapeHtml(dateLabel(latest.date))}</div><h1 style="font-size:29px;line-height:1.12;margin:10px 0 8px;">${escapeHtml(headline)} </h1>${latest.word?`<p style="font:14px Arial,sans-serif;color:#766b5d;margin:0;">Palabra del día: <strong>${escapeHtml(latest.word)}</strong></p>`:''}</div><div style="margin:16px 24px;padding:17px;background:#f5eee2;border-left:5px solid #a85b32;"><div style="font:700 12px Arial,sans-serif;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">⚽ El marcador de la jornada</div><table role="presentation" style="width:100%;border-collapse:collapse;font:14px Arial,sans-serif;"><thead><tr style="color:#766b5d;text-align:left;"><th style="padding:7px 12px;">Jugador</th><th style="padding:7px 12px;text-align:center;">Resultado</th><th style="padding:7px 12px;text-align:right;">Puntos</th></tr></thead><tbody>${emailRows}</tbody></table></div><div style="padding:10px 24px 18px;"><h2 style="font-size:19px;margin:8px 0;color:#8b4928;">🖋️ La crónica</h2><p style="font-size:16px;line-height:1.6;margin:0;">${escapeHtml(chronicle)}</p></div><div style="margin:0 24px 20px;padding:17px;border-top:2px solid #29251f;border-bottom:1px solid #d9d0c3;"><h2 style="font-size:19px;margin:0 0 10px;">🏆 Clasificación general</h2><table role="presentation" style="width:100%;border-collapse:collapse;font:14px Arial,sans-serif;"><thead><tr style="color:#766b5d;text-align:left;"><th style="padding:7px 10px;">Jugador</th><th style="padding:7px 10px;text-align:right;">Puntos</th><th style="padding:7px 10px;text-align:right;">Resueltas</th></tr></thead><tbody>${rankingRows}</tbody></table></div><div style="padding:0 24px 22px;font:14px Arial,sans-serif;line-height:1.6;"><strong>⭐ Jugador/a del mes (${escapeHtml(month)}):</strong> ${escapeHtml(monthLeader?.name||'—')} · ${monthLeader?.points||0} puntos.<br><strong>📚 Hemeroteca:</strong> ${games.length} jornadas registradas.</div><div style="padding:17px 20px;text-align:center;background:#29251f;color:#f8f2e8;font:12px Arial,sans-serif;line-height:1.5;">Esto es todo por hoy. Mañana, nueva palabra y nuevas oportunidades de gloria.<br><strong>EL CUCHURRULERO</strong> · Cada intento cuenta. Cada fallo pasa a la historia.</div></div></div>`;
 $('newsPreview').innerHTML=emailHtml;
 }
-$('makeNews').onclick=makeNewsletter;
-$('copyNews').onclick=async()=>{
+if($('makeNews')) $('makeNews').onclick=makeNewsletter;
+if($('copyNews')) $('copyNews').onclick=async()=>{
   if(!$('newsletter').value) makeNewsletter();
   const preview=$('newsPreview');
   const plain=$('newsletter').value;
@@ -174,7 +218,7 @@ $('copyNews').onclick=async()=>{
   }
 };
 $('export').onclick=()=>{const rows=[['fecha','palabra',...players.flatMap(p=>[p,p+'_puntos'])],...games.map(g=>[g.date,g.word||'',...players.flatMap(p=>[g.results[p]||'',g.results[p]?score(g.results[p]):''])])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='cuchurruliga-historial.csv';a.click();URL.revokeObjectURL(a.href)};
-$('reset').onclick=async()=>{if(!currentUser)return;if(confirm('Esto borrará todas las jornadas para todos los jugadores. ¿Continuar?')){const {error}=await db.from('jornadas').delete().gte('fecha','0001-01-01');if(error)alert('No se pudo borrar: '+error.message);else await loadGames()}};
+$('reset').onclick=async()=>{if(!isAdmin)return;if(confirm('Esto borrará todas las jornadas para todos los jugadores. ¿Continuar?')){const {error}=await db.from('jornadas').delete().gte('fecha','0001-01-01');if(error)alert('No se pudo borrar: '+error.message);else await loadGames()}};
 $('date').value=new Date().toLocaleDateString('en-CA');refreshAuth().then(loadGames);
 </script>
 </body></html>
