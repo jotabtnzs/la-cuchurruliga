@@ -140,7 +140,45 @@ const emailHtml=`<div style="margin:0;padding:24px 10px;background:#f3f0e9;font-
 $('newsPreview').innerHTML=emailHtml;
 }
 $('makeNews').onclick=makeNewsletter;
-$('copyNews').onclick=async()=>{if(!$('newsletter').value)makeNewsletter();try{const html=$('newsPreview').innerHTML;const plain=$('newsletter').value;if(navigator.clipboard&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);alert('¡Edición copiada con formato! Pégala en el cuerpo de tu correo.')}else{await navigator.clipboard.writeText(plain);alert('Texto copiado. Tu navegador no permite copiar el formato enriquecido.')}}catch(e){$('newsletter').select();document.execCommand('copy');alert('Se ha copiado la versión de texto.')}};
+$('copyNews').onclick=async()=>{
+  if(!$('newsletter').value) makeNewsletter();
+  const preview=$('newsPreview');
+  try {
+    // Copia el contenido ya renderizado, no su código fuente. Esto conserva
+    // el formato enriquecido al pegarlo en Gmail y otros editores compatibles.
+    const range=document.createRange();
+    range.selectNodeContents(preview);
+    const selection=window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const copied=document.execCommand('copy');
+    selection.removeAllRanges();
+    if(copied){
+      alert('¡Periódico copiado con formato! Ahora pégalo directamente en el cuerpo del correo.');
+      return;
+    }
+    throw new Error('El navegador no permitió copiar el contenido enriquecido.');
+  } catch(err) {
+    // Alternativa moderna para navegadores que no admitan execCommand.
+    try {
+      if(navigator.clipboard && window.ClipboardItem){
+        const html='<!doctype html><html><body>'+preview.innerHTML+'</body></html>';
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html':new Blob([html],{type:'text/html'}),
+          'text/plain':new Blob([$('newsletter').value],{type:'text/plain'})
+        })]);
+        alert('¡Periódico copiado con formato! Pégalo directamente en el cuerpo del correo.');
+      } else {
+        $('newsletter').focus();
+        $('newsletter').select();
+        document.execCommand('copy');
+        alert('Tu navegador solo permite copiar texto. Prueba desde Chrome o Edge en la dirección HTTPS de GitHub Pages.');
+      }
+    } catch(e) {
+      alert('No se pudo copiar el formato. Prueba desde la web HTTPS en Chrome o Edge.');
+    }
+  }
+};
 $('export').onclick=()=>{const rows=[['fecha','palabra',...players.flatMap(p=>[p,p+'_puntos'])],...games.map(g=>[g.date,g.word||'',...players.flatMap(p=>[g.results[p]||'',g.results[p]?score(g.results[p]):''])])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='cuchurruliga-historial.csv';a.click();URL.revokeObjectURL(a.href)};
 $('reset').onclick=async()=>{if(!currentUser)return;if(confirm('Esto borrará todas las jornadas para todos los jugadores. ¿Continuar?')){const {error}=await db.from('jornadas').delete().gte('fecha','0001-01-01');if(error)alert('No se pudo borrar: '+error.message);else await loadGames()}};
 $('date').value=new Date().toLocaleDateString('en-CA');refreshAuth().then(loadGames);
