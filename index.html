@@ -154,8 +154,9 @@ $('entry').addEventListener('submit',async e=>{
  const {data:playerRows,error:pe}=await db.from('jugadores').select('id,nombre').in('nombre',players);
  if(pe){alert('Error al buscar jugadores: '+pe.message);return;}
  for(const p of playerRows.filter(p=>results[p.nombre])){const value=results[p.nombre],payload={jornada_id:day.id,jugador_id:p.id,intentos:value==='X'?7:Number(value),puntos:score(value)};const {error:saveError}=await db.from('resultados').upsert(payload,{onConflict:'jornada_id,jugador_id'});if(saveError){alert('La jornada se guardó, pero hubo un error al guardar '+p.nombre+': '+saveError.message);return;}}
- $('entry').reset();$('date').value=todayISO();await loadGames();alert('¡Jornada guardada! Los resultados anteriores de los demás jugadores se han conservado.');
-});
+for(const p of playerRows.filter(p=>results[p.nombre])){
+  const value=results[p.nombre],payload={jornada_id:day.id,jugador_id:p.id,intentos:value==='X'?7:Number(value)};
+  const {error:saveError}=await db.from('resultados').upsert(payload,{onConflict:'jornada_id,jugador_id'});
 $('playerEntry').addEventListener('submit',async e=>{
  e.preventDefault();
  if(!currentUser||!currentPlayer){alert('Inicia sesión con tu cuenta de jugador.');return;}
