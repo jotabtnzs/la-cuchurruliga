@@ -145,6 +145,7 @@ $('passwordSetupForm').addEventListener('submit',async e=>{
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('authMessage').textContent='Iniciando sesión…';const {error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('authMessage').textContent=error?'No se pudo iniciar sesión: '+error.message:'Sesión iniciada.';await refreshAuth();await loadGames();});
 $('logout').onclick=async()=>{await db.auth.signOut();$('authMessage').textContent='Sesión cerrada.';await refreshAuth();};
 db.auth.onAuthStateChange((event)=>{if(event==='SIGNED_IN'||event==='TOKEN_REFRESHED'||event==='SIGNED_OUT')setTimeout(()=>{refreshAuth();if(event==='SIGNED_IN')showPasswordSetupIfNeeded();},0);});
+
 $('entry').addEventListener('submit',async e=>{
  e.preventDefault();if(!isAdmin){alert('Solo Pedret puede administrar jornadas.');return;}
  const date=$('date').value,results={};players.forEach(p=>{if($(p).value)results[p]=$(p).value;});
@@ -153,24 +154,16 @@ $('entry').addEventListener('submit',async e=>{
  if(error){alert('Error al guardar la jornada: '+error.message);return;}
  const {data:playerRows,error:pe}=await db.from('jugadores').select('id,nombre').in('nombre',players);
  if(pe){alert('Error al buscar jugadores: '+pe.message);return;}
-for(const p of playerRows.filter(p=>results[p.nombre])){
+ for(const p of playerRows.filter(p=>results[p.nombre])){
   const value=results[p.nombre];
-  const payload={
-    jornada_id:day.id,
-    jugador_id:p.id,
-    intentos:value==='X'?7:Number(value)
-  };
+  const payload={jornada_id:day.id,jugador_id:p.id,intentos:value==='X'?7:Number(value)};
+  const {error:saveError}=await db.from('resultados').upsert(payload,{onConflict:'jornada_id,jugador_id'});
+  if(saveError){alert('La jornada se guardó, pero hubo un error al guardar '+p.nombre+': '+saveError.message);return;}
+ }
+ await loadGames();
+});
 
-  const {error:saveError}=await db
-    .from('resultados')
-    .upsert(payload,{onConflict:'jornada_id,jugador_id'});
-
-  if(saveError){
-    alert('La jornada se guardó, pero hubo un error al guardar '+p.nombre+': '+saveError.message);
-    return;
-  }
-}
-await loadGames();
+$('playerEntry').addEventListener('submit',async e=>{
  e.preventDefault();
  if(!currentUser||!currentPlayer){alert('Inicia sesión con tu cuenta de jugador.');return;}
  const value=$('playerAttempts').value;if(!value){$('playerMessage').textContent='Selecciona tus intentos.';return;}
